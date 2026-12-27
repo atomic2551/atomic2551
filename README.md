@@ -10,7 +10,7 @@ AI-assisted full-stack developer from Uzbekistan. I build Telegram bots, web pla
 |---|---|---|
 | [**Kernella**](https://github.com/atomic2551/kernella-showcase) | Telegram games, a quiz system and a personal AI assistant. 750+ automated tests. | [@kernella_bot](https://t.me/kernella_bot) |
 | [**ArchiVision BIM**](https://github.com/atomic2551/archivision-bim) | Turns DWG/DXF drawings into multi-storey 3D buildings in the browser. | [Live demo](https://archivision-72hd.onrender.com/) |
-| **CloudGuard** | Cloud SOC platform with alerts, incidents and detection rules. | [Code](https://github.com/atomic2551/cloudguard) |
+| **CloudGuard** | Cloud SOC platform with alerts, incidents and detection rules. | Private code |
 
 The live demo runs on free hosting, so the first load can take about a minute.
 
