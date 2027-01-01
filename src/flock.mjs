@@ -1,20 +1,20 @@
-// The crowd: every cursor knows its place in each shape, turns to the next one, flies there and stands up again.
+// The crowd: every cursor knows its place in each shape. It flies there in a swirl, plays its part and goes on to the next one.
 import { n, pc, WHITE } from "./kit.mjs";
 
-/** film: the picture; places: one list of [x, y, colour] per shape; at: the second when the crowd leaves for that shape; size: how big a cursor is; enter: fly in from outside when the page opens */
-export function flock(film, { places, at, size, count, rnd, w, h, spread = 0.45, enter = false }) {
-  const { T, lead } = film, last = places.length - 1, loop = (d) => `dur="${n(T, 2)}s" begin="-${n(lead - d, 2)}s" repeatCount="indefinite"`;
+/** film: the picture; places: one crowd from stand() per shape, moved to [x, y] of the picture by `to`; at: the second when the crowd leaves for it;
+ *  size: how big a cursor is; enter: fly in from outside when the page opens; hub: the middle of the swirl */
+export function flock(film, { places, to, at, size, count, rnd, w, h, hub, spread = 0.34, enter = false }) {
+  const { T, lead } = film, loop = (d) => `dur="${n(T, 2)}s" begin="-${n(lead - d, 2)}s" repeatCount="indefinite"`, hold = "0 0 1 1", r = Math.round;
   const routes = places.map((p) => { const order = Array.from({ length: count }, (_, i) => p[i % p.length]); for (let i = count - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } return order; });
-  const moveT = [0], moveS = [], turnT = [0], turnS = [], hold = "0 0 1 1";
-  at.forEach((c, s) => { if (s) { moveT.push(c); moveS.push(hold); turnT.push(c); turnS.push(hold); } moveT.push(c + 0.18, c + 0.95); moveS.push(hold, ".45 0 .2 1"); turnT.push(c + 0.2, c + 0.85, c + 1.2); turnS.push(".4 0 .6 1", hold, ".2 .7 .3 1"); });
-  for (const [t, s] of [[moveT, moveS], [turnT, turnS]]) { t.push(T); s.push(hold); }
-  const keys = (t, s) => `keyTimes="${t.map((v) => pc(v / T)).join(";")}" calcMode="spline" keySplines="${s.join(";")}"`, K = { move: keys(moveT, moveS), turn: `keyTimes="${turnT.map((v) => pc(v / T)).join(";")}"` };
+  const times = [0], eases = []; at.forEach((c, s) => { if (s) { times.push(c); eases.push(hold); } times.push(c + 1, c + 1.95, c + 2.4, c + 2.9, c + 3.35); eases.push(".6 0 .2 1", hold, ".3 0 .2 1", ".5 0 .5 1", ".6 0 .3 1"); }); times.push(T); eases.push(hold);
+  const keys = `keyTimes="${times.map((v) => pc(v / T, 3)).join(";")}" calcMode="spline" keySplines="${eases.join(";")}"`;
   const body = Array.from({ length: count }, (_, i) => {
-    const d = rnd() * spread, spot = routes.map((r) => r[i]), xy = spot.map(([x, y]) => `${n(x)} ${n(y)}`), turn = spot.map(([x, y], s) => { const [px, py] = spot.at(s - 1); return Math.round((((Math.atan2(y - py, x - px) * 180) / Math.PI + 127 + 540) % 360) - 180); }), from = `${n((rnd() - 0.5) * w * 2 + w / 2, 0)} ${n(rnd() < 0.5 ? -50 - rnd() * 180 : h + 40 + rnd() * 180, 0)}`;
-    const moves = [xy[last]], turns = [0], tones = spot.map((q) => (q[2] === WHITE ? "#fff" : q[2])), painted = tones.some((c) => c !== tones[0]);
-    xy.forEach((p, s) => { if (s) { moves.push(xy[s - 1]); turns.push(0); } moves.push(xy.at(s - 1), p); turns.push(turn[s], turn[s], 0); }); moves.push(xy[last]); turns.push(0);
-    return `<use href="#i" class="d" style="--p:${n(spot[0][0])}px,${n(spot[0][1])}px" fill="${tones[0]}" transform="translate(${xy[0]})"><animateTransform attributeName="transform" type="translate" ${loop(d)} ${K.move} values="${moves.join(";")}"/><animateTransform attributeName="transform" type="rotate" additive="sum" ${loop(d)} ${K.turn} values="${turns.join(";")}"/>${painted ? `<animate attributeName="fill" ${loop(d)} calcMode="discrete" keyTimes="0;${at.map((c) => pc((c + 0.5) / T)).join(";")}" values="${tones[last]};${tones.join(";")}"/>` : ""}${enter ? `<animateTransform attributeName="transform" type="translate" dur="${n(1.05 + d * 1.5, 2)}s" begin="0s" calcMode="spline" keyTimes="0;1" keySplines=".2 .7 .3 1" values="${from};${xy[0]}"/>` : ""}</use>`;
+    const d = rnd() * spread, put = ([x, y], s) => `${r(x + to[s][0])} ${r(y + to[s][1])}`, stops = routes.map((l, s) => { const q = l[i], home = put(q, s), one = put(q[3], s), two = put(q[4], s); return [home, one, two, places[s].gone ? two : home]; }), last = (s) => stops.at(s - 1)[3];
+    const moves = stops.flatMap(([home, one, two, end], s) => [...(s ? [last(s)] : []), home, home, one, two, end]), tones = routes.map((l) => (l[i][2] === WHITE ? "#fff" : l[i][2])), painted = tones.some((c) => c !== tones[0]), from = `${r((rnd() - 0.5) * w * 2 + w / 2)} ${r(rnd() < 0.5 ? -50 - rnd() * 180 : h + 40 + rnd() * 180)}`;
+    return `<use href="#i" class="d" style="--p:${stops[0][0].split(" ").map((v) => v + "px")}" fill="${tones[0]}" transform="translate(${stops[0][0]})"><animateTransform attributeName="transform" type="translate" ${loop(d)} ${keys} values="${[last(0), ...moves, last(0)].join(";")}"/>${painted ? `<animate attributeName="fill" ${loop(d)} calcMode="discrete" keyTimes="0;${at.map((c) => pc((c + 0.5) / T)).join(";")}" values="${tones.at(-1)};${tones.join(";")}"/>` : ""}${enter ? `<animateTransform attributeName="transform" type="translate" dur="${n(1.05 + d * 1.5, 2)}s" begin="0s" calcMode="spline" keyTimes="0;1" keySplines=".2 .7 .3 1" values="${from};${stops[0][0]}"/>` : ""}</use>`;
   }).join("");
   film.defs.push(`<path id="i" d="M-7.500-9.500l6.400 19 3.100-7.800L10.100-1.500z" transform="scale(${n(size, 3)})"/>`);
-  return { body, css: `.d{transform:translate(var(--p))!important;fill:#fff!important}` };
+  // the whole crowd leans into the turn and draws together on its way
+  const swirl = film.act([[0, { r: 0, s: 1 }], ...at.flatMap((c, s) => [[c + 0.05, { r: 0, s: 1 }, "in"], [c + 0.55, { r: s % 2 ? -64 : 64, s: 0.62 }, "out"], [c + 1.25, { r: 0, s: 1 }]])], `<g transform="translate(${-hub[0]} ${-hub[1]})">${body}</g>`);
+  return { body: `<g transform="translate(${hub.join(" ")})">${swirl}</g>`, css: ".d{transform:translate(var(--p))!important;fill:#fff!important}" };
 }

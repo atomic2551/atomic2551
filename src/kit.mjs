@@ -4,6 +4,9 @@ const FONTS = JSON.parse(fs.readFileSync(new URL("./glyphs.json", import.meta.ur
 
 export const WHITE = "#ffffff", AMBER = "#ffb43a", SKY = "#8fe3ff", CORAL = "#ff9478", MINT = "#8fe3a8", INK = "#0b2530";
 export const CREW = { architect: "#7fc4ff", developer: "#c9a7ff", tester: "#7fe0a8", designer: "#ff9cc4" };
+/** the language of the pictures that are being drawn: 0 English, 1 Uzbek, 2 Russian; every text is written as [en, uz, ru] */
+export const speech = { now: 0 };
+export const say = (text) => (Array.isArray(text) ? text[speech.now] : text);
 /** how a movement speeds up and slows down */
 export const EASE = { io: ".6 0 .2 1", out: ".15 .8 .25 1", in: ".6 0 .9 .5", line: "0 0 1 1" };
 export const n = (v, d = 1) => +v.toFixed(d);
@@ -17,10 +20,12 @@ function thin(p, far) {
   cut(0, p.length); return [...keep].sort((a, b) => a - b).map((i) => p[i]);
 }
 const cache = new Map();
+/** letters are drawn on a coarser grid than they were traced on: the same look, half the file */
+const grid = (size) => (size < 24 ? 4 : 2);
 /** outline of one letter: its rings, written so that they can follow any pen position */
 function letter(font, ch, size) {
-  const far = size < 24 ? 2.6 : size < 40 ? 1.3 : 0, id = font + ch + far; if (cache.has(id)) return cache.get(id);
-  const list = rings(FONTS[font].g[ch][1]).map((r) => (far ? thin(r, far) : r)).filter((r) => r.length > 2).map((r) => { let [x, y] = r[0]; return [r[0], r.slice(1).map(([a, b]) => { const s = `${a - x}${b - y < 0 ? "" : " "}${b - y}`; x = a; y = b; return s; }).join(" ").replace(/ -/g, "-")]; });
+  const g = grid(size), id = font + ch + g; if (cache.has(id)) return cache.get(id);
+  const list = rings(FONTS[font].g[ch][1]).map((r) => (g > 1 ? thin(r, g * 0.65).map(([x, y]) => [Math.round(x / g), Math.round(y / g)]) : r)).filter((r) => r.length > 2).map((r) => { let [x, y] = r[0]; return [r[0], r.slice(1).filter(([a, b], i) => a !== (r[i][0]) || b !== r[i][1]).map(([a, b]) => { const s = `${a - x}${b - y < 0 ? "" : " "}${b - y}`; x = a; y = b; return s; }).join(" ").replace(/ -/g, "-")]; });
   cache.set(id, list); return list;
 }
 /** repeatable randomness: the same pictures on every build */
@@ -32,7 +37,7 @@ const fixed = (type, v, T, sum) => `<animateTransform attributeName="transform" 
 const BASE = { x: 0, y: 0, r: 0, s: 1, sx: 1, sy: 1, o: 1, dash: 0 };
 const round = (v) => (typeof v === "number" ? n(v, 2) : v);
 /** a share of the loop, without the leading zero */
-export const pc = (k) => `${n(k, 4)}`.replace(/^0\./, ".");
+export const pc = (k, d = 4) => `${n(k, d)}`.replace(/^0\./, ".");
 /** one property over time: [[second, value, ease]] → an SMIL element; "step" jumps, the rest glides */
 function track(attr, frames, T, lead, type = "", sum = false) {
   let list = frames.filter(([, v], i) => i === 0 || i === frames.length - 1 || v !== frames[i - 1][1] || v !== frames[i + 1][1]);
@@ -82,19 +87,19 @@ export class Film {
 
   /** lays out one line as a single path; f: m text, b bold, c code, h handwriting, k Korean */
   text(s, x, y, size, { f = "m", fill = WHITE, anchor = "start", track = f === "b" ? -22 : 0 } = {}) {
-    let w = 0, prev = "", d = "", pen = [0, 0]; const xs = [0];
+    s = say(s); let w = 0, prev = "", d = "", pen = [0, 0]; const xs = [0], g = grid(size);
     for (const ch of s) {
       const font = FONTS[f].g[ch] ? f : Object.keys(FONTS).find((q) => FONTS[q].g[ch]); if (!font) throw new Error(`no outline for "${ch}" in "${s}"`);
-      w += FONTS[f].k[prev + ch] || 0; const adv = FONTS[font].g[ch][0], at = Math.round(w);
+      w += FONTS[f].k[prev + ch] || 0; const adv = FONTS[font].g[ch][0], at = Math.round(w / g);
       for (const [[x, y], l] of letter(font, ch, size)) { d += `m${at + x - pen[0]} ${y - pen[1]}l${l}z`; pen = [at + x, y]; }
       w += adv + track; xs.push((w * size) / 1000); prev = ch;
     }
     w -= track; const width = (w * size) / 1000, left = anchor === "middle" ? x - width / 2 : anchor === "end" ? x - width : x;
-    return Object.assign(new String(`<path transform="translate(${n(left)} ${n(y)})scale(${n(size / 1000, 4)})" fill="${fill}" d="${d}"/>`), { width, left, xs: xs.map((q) => left + q) });
+    return Object.assign(new String(`<path transform="translate(${n(left)} ${n(y)})scale(${n((size * g) / 1000, 4)})" fill="${fill}" d="${d}"/>`), { width, left, xs: xs.map((q) => left + q) });
   }
   /** breaks a sentence into lines no wider than `max` and keeps the lines about equally long */
   lines(s, x, y, size, max, lead, opt = {}) {
-    const fit = (wide) => { const rows = [""]; for (const word of s.split(" ")) { const next = rows.at(-1) ? rows.at(-1) + " " + word : word; if (rows.at(-1) && this.text(next, 0, 0, size, opt).width > wide) rows.push(word); else rows[rows.length - 1] = next; } return rows; };
+    s = say(s); const fit = (wide) => { const rows = [""]; for (const word of s.split(" ")) { const next = rows.at(-1) ? rows.at(-1) + " " + word : word; if (rows.at(-1) && this.text(next, 0, 0, size, opt).width > wide) rows.push(word); else rows[rows.length - 1] = next; } return rows; };
     let rows = fit(max); for (let wide = max - 6; wide > max * 0.55; wide -= 6) { const next = fit(wide); if (next.length > rows.length) break; rows = next; }
     return Object.assign(new String(rows.map((r, i) => this.text(r, x, y + i * lead, size, opt)).join("")), { rows: rows.length });
   }
@@ -107,7 +112,7 @@ export class Film {
 
   /** puts everything into one file */
   svg(w, h, label, body, { bg = INK, radius = 16, css = "", defs = "", edge = "" } = {}) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}"><title>${esc(label)}</title><style>@media (prefers-reduced-motion:reduce){${[...this.still].map(([q, id]) => `.${id}{${q}}`).join("")}${css}}</style><defs><clipPath id="panel"><rect width="${w}" height="${h}" rx="${radius}"/></clipPath>${this.defs.join("")}${defs}</defs><g clip-path="url(#panel)"><path d="M0 0h${w}v${h}H0z" fill="${bg}"/>${body}</g>${edge ? `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="${radius - 0.5}" fill="none" stroke="${edge}"/>` : ""}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(say(label))}"><title>${esc(say(label))}</title><style>@media (prefers-reduced-motion:reduce){${[...this.still].map(([q, id]) => `.${id}{${q}}`).join("")}${css}}</style><defs><clipPath id="panel"><rect width="${w}" height="${h}" rx="${radius}"/></clipPath>${this.defs.join("")}${defs}</defs><g clip-path="url(#panel)"><path d="M0 0h${w}v${h}H0z" fill="${bg}"/>${body}</g>${edge ? `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="${radius - 0.5}" fill="none" stroke="${edge}"/>` : ""}</svg>`;
   }
 }
 /** keeps numbers in a path short */

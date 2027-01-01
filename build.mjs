@@ -1,10 +1,13 @@
-// The pictures of the profile page. Change a word or a number in src/, run `node build.mjs` and commit; nothing has to be installed.
+// The pictures and pages of the profile in three languages. Change a word or a number in src/, run `node build.mjs` and commit; nothing has to be installed.
 //   src/hero.mjs, src/tests.mjs, src/farewell.mjs   the opening, the calendar of tests, the ending
 //   src/projects/*.mjs                              one file per project
+//   src/pages.mjs                                   the text of README.md, README.uz.md and README.ru.md
 //   src/kit.mjs                                     letters, cursors and timed movement for all of them
 import fs from "node:fs";
 import { farewell } from "./src/farewell.mjs";
 import { hero } from "./src/hero.mjs";
+import { speech } from "./src/kit.mjs";
+import { readme } from "./src/pages.mjs";
 import { archivision } from "./src/projects/archivision.mjs";
 import { kernella } from "./src/projects/kernella.mjs";
 import { lastSignal } from "./src/projects/last-signal.mjs";
@@ -29,6 +32,11 @@ function check(name, svg) {
   for (const [, times, values] of svg.matchAll(/keyTimes="([^"]+)" values="([^"]+)"/g)) { const t = times.split(";").map(Number); if (t[0] !== 0 || t.at(-1) > 1 || t.some((v, i) => i && v < t[i - 1]) || t.length !== values.split(";").length) throw new Error(`${name}: bad timing ${times}`); }
 }
 
-const only = process.argv[2]; fs.mkdirSync("assets", { recursive: true });
-for (const [name, draw] of Object.entries(PICTURES)) { if (only && !name.startsWith(only)) continue; const svg = draw(); check(name, svg); fs.writeFileSync(`assets/${name}.svg`, svg); console.log(name.padEnd(18), `${(svg.length / 1024).toFixed(0)} KB`.padStart(7)); }
-for (const [, file] of fs.readFileSync("README.md", "utf8").matchAll(/main\/(assets\/[\w-]+\.svg)/g)) if (!fs.existsSync(file)) throw new Error(`README.md shows ${file}, but it does not exist`);
+const only = process.argv[2];
+for (const [now, lang] of ["en", "uz", "ru"].entries()) {
+  speech.now = now; fs.mkdirSync(`assets/${lang}`, { recursive: true }); let sum = 0;
+  for (const [name, draw] of Object.entries(PICTURES)) { if (only && !name.startsWith(only)) continue; const svg = draw(); check(`${lang}/${name}`, svg); fs.writeFileSync(`assets/${lang}/${name}.svg`, svg); sum += svg.length; }
+  console.log(lang, `${(sum / 1024).toFixed(0)} KB`);
+}
+// the pages are written last and may show only pictures that exist
+for (const now of [0, 1, 2]) { speech.now = now; const [file, text] = readme(); for (const [, picture] of text.matchAll(/main\/(assets\/[\w/-]+\.svg)/g)) if (!fs.existsSync(picture)) throw new Error(`${file} shows ${picture}, but it does not exist`); check(file, text); fs.writeFileSync(file, text); }

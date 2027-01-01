@@ -1,12 +1,12 @@
 // Sayroq: one Uzbek sentence turns into five languages, and a knight keeps jumping round the board.
 import fs from "node:fs";
-import { card } from "../card.mjs";
+import { card, TRY } from "../card.mjs";
 import { AMBER, Film, MINT, n, WHITE } from "../kit.mjs";
 const faces = JSON.parse(fs.readFileSync(new URL("../art/faces.json", import.meta.url)));
 const TONE = { 1: "#ffdf9e", 2: "#bfe8c9", 3: "#bcdcff" }, UZBEK = [["Menga", 1], ["yordam", 2], ["kerak", 3]];
 const LESSONS = [
-  ["en", "English, with Zuhra", [["I", 1], ["need", 3], ["help", 2]]], ["ru", "Russian, with Sanjar", [["Мне", 1], ["нужна", 3], ["помощь", 2]]], ["ko", "Korean, with Bobur", [["저는", 1], ["도움이", 2], ["필요해요", 3]]],
-  ["de", "German, with Madina", [["Ich", 1], ["brauche", 3], ["Hilfe", 2]]], ["tr", "Turkish, with Karima buvi", [["Bana", 1], ["yardım", 2], ["lazım", 3]]],
+  ["en", ["English, with Zuhra", "Inglizcha, Zuhra bilan", "Английский, с Зухрой"], [["I", 1], ["need", 3], ["help", 2]]], ["ru", ["Russian, with Sanjar", "Ruscha, Sanjar bilan", "Русский, с Санжаром"], [["Мне", 1], ["нужна", 3], ["помощь", 2]]], ["ko", ["Korean, with Bobur", "Koreyscha, Bobur bilan", "Корейский, с Бобуром"], [["저는", 1], ["도움이", 2], ["필요해요", 3]]],
+  ["de", ["German, with Madina", "Nemischa, Madina bilan", "Немецкий, с Мадиной"], [["Ich", 1], ["brauche", 3], ["Hilfe", 2]]], ["tr", ["Turkish, with Karima buvi", "Turkcha, Karima buvi bilan", "Турецкий, с бабушкой Каримой"], [["Bana", 1], ["yardım", 2], ["lazım", 3]]],
 ];
 
 export function sayroq() {
@@ -26,8 +26,9 @@ export function sayroq() {
     const hand = f.act([[0, { x: a.x + 120, y: a.y + 60, o: 0 }], [go - 0.35, { o: 0 }], [go - 0.3, { o: 1 }, "io"], [go, { x: a.x + grip.x, y: a.y + grip.y }, "io"], [go + 0.62, { x: b.x + grip.x, y: b.y + grip.y }, "line"], [go + 0.95, {}, "io"], [go + 1.45, { x: 396, y: 196, o: 1 }], [go + 1.6, { o: 0 }]], f.cursor(AMBER, { size: 27, edge: "#1e1400" }));
     const ok = f.act([[0, { s: 0.01, o: 0 }], [c + 1.45, { s: 0.01, o: 0 }], [c + 1.46, { o: 1 }, "out"], [c + 1.65, { s: 1.2 }, "io"], [c + 1.8, { s: 1 }], ...fades], `<circle r="12" fill="${MINT}"/><path d="M-5.500 .5l4 4 7.500-8.500" fill="none" stroke="#0b3b22" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>`);
     const face = f.act([[0, { s: k ? 0.8 : 1, o: k ? 0 : 1 }], ...(k ? [[c - 0.1, { s: 0.8, o: 0 }, "out"], [c + 0.25, { s: 1, o: 1 }]] : []), [c + L - 0.1, { o: 1, s: 1 }], ...(k < 4 ? [[c + L + 0.25, { o: 0 }]] : [])], `<image href="${faces[id]}" x="-44" y="-44" width="88" height="88" clip-path="url(#face)"/>`);
-    return [f.act([[0, { o: k ? 0 : 1 }], [c, { o: k ? 0 : 1 }], [c + 0.25, { o: 1 }], ...fades], f.text(title, left, 41, 16.3)), tiles, `<g transform="translate(${n(Math.min(last.x + last.w + 18, 402))} 79)">${ok}</g>`, face, hand];
+    const voice = [0, 1].map((i) => f.act([[0, { o: 0 }], ...[0, 0.55].flatMap((again) => [[c + 1.4 + again + i * 0.14, { o: 0 }, "out"], [c + 1.55 + again + i * 0.14, { o: 0.95 }, "in"], [c + 1.9 + again + i * 0.14, { o: 0 }]])], `<path d="M${n(54 * Math.cos(0.3) + i * 6)} ${n(-16 - i * 3)}q6 ${16 + i * 3} 0 ${32 + i * 6}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`)).join("");
+    return [f.act([[0, { o: k ? 0 : 1 }], [c, { o: k ? 0 : 1 }], [c + 0.25, { o: 1 }], ...fades], f.text(title, left, 41, 16.3)), tiles, `<g transform="translate(${n(Math.min(last.x + last.w + 18, 402))} 79)">${ok}</g>`, face, hand, voice];
   });
-  const scene = `<circle cx="70" cy="66" r="50" fill="#fff"/><g transform="translate(70 66)">${lessons.map((l) => l[3]).join("")}</g>${board}${lessons.map((l) => l[0]).join("")}${home.map((t) => `<g transform="translate(${n(t.x)} ${low})">${t.body}</g>`).join("")}${f.text("The same words in Uzbek", left, low + 55, 14.5, { fill: "#cfe0fb" })}${lessons.map((l) => l[1] + l[2]).join("")}${knight}${lessons.map((l) => l[4]).join("")}`;
-  return card(f, { name: "Sayroq", claim: "Five languages taught straight from Uzbek, and chess. Lessons work offline.", cta: "Try it", paint: "#17468f", wip: true, scene, label: "Sayroq: the Uzbek sentence for “I need help” is rebuilt word by word in English, Russian, Korean, German and Turkish while a chess knight jumps round its board.", defs: '<clipPath id="face"><circle r="44"/></clipPath>' });
+  const scene = `<circle cx="70" cy="66" r="50" fill="#fff"/><g transform="translate(70 66)">${lessons.map((l) => l[3] + l[5]).join("")}</g>${board}${lessons.map((l) => l[0]).join("")}${home.map((t) => `<g transform="translate(${n(t.x)} ${low})">${t.body}</g>`).join("")}${f.text(["The same words in Uzbek", "Xuddi shu so‘zlar o‘zbekchada", "Те же слова по-узбекски"], left, low + 55, 14.5, { fill: "#cfe0fb" })}${lessons.map((l) => l[1] + l[2]).join("")}${knight}${lessons.map((l) => l[4]).join("")}`;
+  return card(f, { name: "Sayroq", claim: ["Five languages taught straight from Uzbek, and chess. Lessons work offline.", "Besh tilni to‘g‘ridan-to‘g‘ri o‘zbekchadan o‘rgatadi, yana shaxmat. Internetsiz ishlaydi.", "Пять языков сразу с узбекского и ещё шахматы. Уроки работают без интернета."], cta: TRY, paint: "#17468f", wip: true, scene, label: ["Sayroq: the Uzbek sentence for “I need help” is rebuilt word by word in English, Russian, Korean, German and Turkish while a chess knight jumps round its board.", "Sayroq: “Menga yordam kerak” gapi so‘zma-so‘z ingliz, rus, koreys, nemis va turk tilida qayta quriladi, yonida shaxmat oti sakrab yuradi.", "Sayroq: узбекская фраза «мне нужна помощь» слово за словом собирается по-английски, по-русски, по-корейски, по-немецки и по-турецки, рядом прыгает шахматный конь."], defs: '<clipPath id="face"><circle r="44"/></clipPath>' });
 }
