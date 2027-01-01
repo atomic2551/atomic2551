@@ -1,0 +1,17 @@
+// SAVDO HISOB: the same debts in the paper notebook and in the app; the line between them moves.
+import { card } from "../card.mjs";
+import { AMBER, Film, INK, n } from "../kit.mjs";
+
+export function savdo() {
+  const X = 24, Y = 18, W = 370, H = 186, f = new Film(10, 5), pen = "#20358c", red = "#c22b2b", hand = (s, x, y, size = 25, fill = pen, anchor = "start") => f.text(s, x, y, size, { f: "h", fill, anchor });
+  const paper = `<path d="M${X} ${Y}h${W}v${H}h-${W}z" fill="#fdfbf0"/><path d="${[0, 1, 2, 3, 4, 5, 6].map((i) => `M${X} ${Y + 28 + i * 25}h${W}`).join("")}" stroke="#b9d3e6" stroke-width="1.200"/><path d="M${X + 46} ${Y}v${H}" stroke="#e58a8a" stroke-width="1.600"/><g fill="#d9d3c0"><circle cx="${X + 20}" cy="${Y + 44}" r="8"/><circle cx="${X + 20}" cy="${Y + 142}" r="8"/></g>` +
+    hand("16.12  Anvar, drinks", X + 56, Y + 25) + hand("1 000 000", X + W - 14, Y + 25, 26, pen, "end") + hand("by the 23rd !!", X + 104, Y + 50, 22, red) + hand("23.12  Ali, oil, sugar", X + 56, Y + 75) + hand("1 500 000", X + W - 14, Y + 75, 26, pen, "end") + hand("paid 1 000 000", X + 104, Y + 100, 23) + hand("500 000 left ?", X + W - 14, Y + 100, 24, red, "end") +
+    hand("Total:", X + 56, Y + 138, 31) + hand("1 300 000", X + 134, Y + 138, 29) + `<path d="M${X + 130} ${Y + 131}q46-11 96 1" fill="none" stroke="${red}" stroke-width="3"/>` + hand("1 500 000 ???", X + 134, Y + 170, 32, red) + `<ellipse cx="${X + 320}" cy="${Y + 150}" rx="40" ry="38" fill="none" stroke="#b98a4e" stroke-opacity=".34" stroke-width="6"/>`;
+  const row = (y, name, when, sum, color) => `<rect x="${X + 14}" y="${y}" width="${W - 28}" height="44" rx="11" fill="#fff"/>${f.text(name, X + 36, y + 19, 15, { f: "b", fill: INK, track: 0 })}${f.text(when, X + 36, y + 36, 12.8, { fill: color })}${f.text(sum, X + W - 28, y + 28, 16.5, { f: "b", fill: color, anchor: "end", track: 0 })}`;
+  const app = `<path d="M${X} ${Y}h${W}v${H}h-${W}z" fill="#eef5f2"/><rect x="${X + 14}" y="${Y + 12}" width="${W - 28}" height="62" rx="13" fill="#0b8a62"/>${f.text("Still to pay", X + 28, Y + 34, 13.5)}${f.text("1 500 000 UZS", X + 28, Y + 61, 24, { f: "b" })}` + row(Y + 82, "Anvar", "2 days late", "1 000 000", "#c0262d") + row(Y + 132, "Ali", "due in 3 days", "500 000", "#8a5200");
+  // the line: what is left of it is paper, what is right of it is the app
+  const go = [[0, 318], [0.9, 318, "io"], [3.2, 5], [6.2, 5, "io"], [8.4, 318], [10, 318]], slide = (k) => go.map(([t, x, e]) => [t, { x: k * x }, e]);
+  const cut = f.act(slide(1), f.act(slide(-1), paper), { attrs: ' clip-path="url(#left)"' });
+  const line = f.act(slide(1), `<path d="M${X} ${Y}v${H}" stroke="${AMBER}" stroke-width="4"/><circle cx="${X}" cy="${Y + H / 2}" r="17" fill="${AMBER}"/><path d="M${X - 4} ${Y + H / 2 - 6}l-6 6 6 6M${X + 4} ${Y + H / 2 - 6}l6 6-6 6" fill="none" stroke="#1e1400" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(${X + 3} ${Y + H / 2 + 12})">${f.cursor("#fff", { size: 26, edge: INK })}</g>`);
+  return card(f, { name: "SAVDO HISOB", claim: "The shop’s paper debt book became an Android app. Made for a real client, works offline.", cta: "See it", paint: "#0b5440", scene: `<g clip-path="url(#sheet)">${app}${cut}</g>${line}`, label: "SAVDO HISOB: a line moves between a messy paper notebook of debts and the same debts shown clearly in the app.", defs: `<clipPath id="sheet"><rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="12"/></clipPath><clipPath id="left"><path d="M${X - W} ${Y}h${W}v${H}h-${W}z"/></clipPath>` });
+}
